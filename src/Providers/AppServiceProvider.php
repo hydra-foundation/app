@@ -7,9 +7,9 @@ namespace App\Providers;
 use App\Admin\Actions\FlushCache;
 use App\Admin\Modules\{AccessModule, ActivityModule, AuditModule, DashboardModule, FailedJobsModule, FilesModule, JobsModule, LogsModule, MailModule, RateLimitsModule, ScheduledRunsModule, SchedulerModule, SessionsModule, SettingsModule, SystemHealthModule, UsersModule};
 use App\Config\{AppConfig, CspConfig, DbConfig, LogConfig, RouteConfig};
+use App\Controllers\{AdminController, AuthController, EmailChangeController, EmailVerificationController, HomeController, PasswordResetController, TwoFactorChallengeController};
 use App\Controllers\Api\MeController;
 use App\Controllers\StreamTokenController;
-use App\Controllers\{AdminController, AuthController, EmailChangeController, EmailVerificationController, HomeController, PasswordResetController, TwoFactorChallengeController};
 use App\Http\Middleware\{RecordActivityMiddleware, RedirectUnauthenticatedMiddleware};
 use App\Listeners\AuditAccountEventsListener;
 use App\Listeners\AuditAdminEventsListener;
@@ -31,11 +31,11 @@ use Hydra\Admin\LogAdminEventsListener;
 use Hydra\Admin\Notifications\NotificationStoreInterface;
 use Hydra\Admin\Updates\UpdateCheck;
 use Hydra\Auth\AuthenticateBearerMiddleware;
-use Hydra\Auth\RememberMeMiddleware;
-use Hydra\Auth\TrackSignInMiddleware;
 use Hydra\Auth\Contracts\{ApiTokenStoreInterface, GuardInterface, SignInStoreInterface, TwoFactorStoreInterface, UserProviderInterface};
 use Hydra\Auth\Events\{Attempting, EmailVerified, LoggedIn, LoggedOut, LoginFailed, PasswordReset, PasswordResetLinkSent, RecoveryCodeUsed, Remembered, TwoFactorChallenged, TwoFactorFailed};
 use Hydra\Auth\LogAuthEventsListener;
+use Hydra\Auth\RememberMeMiddleware;
+use Hydra\Auth\TrackSignInMiddleware;
 use Hydra\Broadcast\TopicPolicy;
 use Hydra\Cache\CacheConfig;
 use Hydra\Cache\CacheHealthCheck;
@@ -50,8 +50,6 @@ use Hydra\Csrf\{CsrfGuard, Honeypot, VerifyCsrfTokenMiddleware};
 use Hydra\Database\Contracts\ConnectionInterface;
 use Hydra\Database\{DatabaseHealthCheck, MigrationRunner, PdoConnection};
 use Hydra\Event\ListenerProvider;
-use Hydra\Http\Contracts\ErrorRendererInterface;
-use Hydra\Http\Contracts\PathRedactorInterface;
 use Hydra\Http\{
     ClientIpResolver,
     CorsConfig,
@@ -62,10 +60,10 @@ use Hydra\Http\{
     ErrorHandlerMiddleware,
     ForceHttpsMiddleware,
     HealthMiddleware,
+    HtmxRedirectMiddleware,
     HttpCacheMiddleware,
     Maintenance,
     MaintenanceMiddleware,
-    HtmxRedirectMiddleware,
     NegotiatingErrorRenderer,
     ParseBodyMiddleware,
     Release,
@@ -76,33 +74,35 @@ use Hydra\Http\{
     SecurityHeadersMiddleware,
     TrustedProxies,
 };
+use Hydra\Http\Contracts\ErrorRendererInterface;
+use Hydra\Http\Contracts\PathRedactorInterface;
+use Hydra\Image\ImageOptions;
+use Hydra\Image\Preset;
 use Hydra\Log\{ContextualLogger, FanOutLogger, RedactingLogger, StreamLogger};
 use Hydra\Mail\Events\MessageSent;
 use Hydra\Queue\Contracts\QueueInterface;
-use Hydra\Queue\Events\QueueChanged;
 use Hydra\Queue\{DatabaseQueue, Worker};
+use Hydra\Queue\Events\QueueChanged;
 use Hydra\Scheduler\Contracts\RunLogInterface;
 use Hydra\Scheduler\DatabaseRunLog;
 use Hydra\Scheduler\PruneScheduledRuns;
 use Hydra\Scheduler\Schedule;
-use Hydra\Throttle\Contracts\LockoutStoreInterface;
-use Hydra\Session\StartSessionMiddleware;
-use Hydra\Throttle\RateLimitMiddleware;
 use Hydra\Seo\Image;
 use Hydra\Seo\SiteMeta;
+use Hydra\Session\StartSessionMiddleware;
+use Hydra\Throttle\Contracts\LockoutStoreInterface;
+use Hydra\Throttle\RateLimitMiddleware;
 use Hydra\View\Assets;
+use Hydra\View\Contracts\ImagesInterface;
 use Hydra\View\Contracts\MarkdownInterface;
 use Hydra\View\Contracts\ViewInterface;
 use Hydra\View\PhpView;
+use InvalidArgumentException;
 use PDO;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
-use Hydra\Image\ImageOptions;
-use Hydra\Image\Preset;
-use Hydra\View\Contracts\ImagesInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
-use InvalidArgumentException;
 use RuntimeException;
 
 /**
